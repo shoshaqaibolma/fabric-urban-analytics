@@ -1,0 +1,12 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/gitIntegration/platformProperties/2.0.0/schema.json",
+  "metadata": {
+    "type": "Warehouse",
+    "displayName": "WH_Gold",
+    "description": "Star schema for reporting (loaded from LH_Gold by etl.usp_load_star_schema)"
+  },
+  "config": {
+    "version": "2.0",
+    "logicalId": "55ac5f51-e1b5-5daf-ae47-f103fca6f94f"
+  }
+}

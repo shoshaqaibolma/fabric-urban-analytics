@@ -1,0 +1,15 @@
+enable_native_execution_engine: true
+driver_cores: 8
+driver_memory: 56g
+executor_cores: 8
+executor_memory: 56g
+dynamic_executor_allocation:
+  enabled: true
+  min_executors: 1
+  max_executors: 4
+spark_conf:
+  spark.sql.session.timeZone: UTC
+  spark.sql.parquet.vorder.enabled: "true"
+  spark.microsoft.delta.optimizeWrite.enabled: "true"
+  spark.databricks.delta.schema.autoMerge.enabled: "true"
+runtime_version: "1.3"

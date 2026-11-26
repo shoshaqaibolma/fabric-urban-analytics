@@ -1,0 +1,12 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/gitIntegration/platformProperties/2.0.0/schema.json",
+  "metadata": {
+    "type": "DataPipeline",
+    "displayName": "PL_Refresh_Hourly",
+    "description": "Hourly near-real-time refresh of hourly sources (air quality via Dataflow, weather via notebook connector) and their gold models"
+  },
+  "config": {
+    "version": "2.0",
+    "logicalId": "649764a1-d05d-55af-aa35-981def0ed416"
+  }
+}

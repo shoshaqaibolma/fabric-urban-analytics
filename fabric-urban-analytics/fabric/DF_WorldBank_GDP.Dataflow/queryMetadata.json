@@ -1,0 +1,25 @@
+{
+  "formatVersion": "202502",
+  "computeEngineSettings": {},
+  "name": "DF_WorldBank_GDP",
+  "queryGroups": [],
+  "documentLocale": "en-US",
+  "gatewayObjectId": null,
+  "queriesMetadata": {
+    "WorldBank_GDP": {
+      "queryId": "dee73325-1fbf-583d-80c9-4bcad7ff94ef",
+      "queryName": "WorldBank_GDP",
+      "loadEnabled": true
+    },
+    "WorldBank_GDP_DataDestination": {
+      "queryId": "4ea07032-9f6d-536e-8f04-71efa972f2af",
+      "queryName": "WorldBank_GDP_DataDestination",
+      "isHidden": true,
+      "loadEnabled": false
+    }
+  },
+  "connections": [],
+  "fastCombine": false,
+  "allowNativeQueries": false,
+  "skipAutomaticTypeAndHeaderDetection": false
+}

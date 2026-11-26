@@ -1,0 +1,116 @@
+name: nyc_taxi_yellow
+description: NYC TLC yellow taxi trip records, published monthly as Parquet (~2 month lag).
+domain: mobility
+owner: data-engineering@urban-analytics
+schedule: monthly
+lineage:
+  upstream: "https://www.nyc.gov/site/tlc/about/tlc-trip-record-data.page"
+  license: "NYC Open Data terms of use"
+ingestion:
+  # The Fabric pipeline PL_Ingest_NYC_Taxi copies the files into Files/landing (Copy activity);
+  # the bronze notebook then *discovers* and loads them. Locally the notebook downloads them itself.
+  engine: pipeline
+  connector: http_file
+  tags: [monthly, mobility]
+  incremental: {strategy: monthly_files}
+  options:
+    url_template: "https://d37ci6vzurychx.cloudfront.net/trip-data/yellow_tripdata_{year}-{month:02d}.parquet"
+    filename: "yellow_tripdata_{year}-{month:02d}.parquet"
+    partition_by: month
+    format: parquet
+    publication_lag_months: 2
+bronze:
+  table: nyc_taxi_yellow_trips
+  write_mode: replace_partition          # idempotent re-loads of a month
+  partition_columns: [_source_period]
+  # Bronze contract: TLC changed types / added columns over the years (e.g. airport_fee,
+  # cbd_congestion_fee in 2025). Casting to a contract absorbs that drift.
+  schema:
+    vendorid: int
+    tpep_pickup_datetime: timestamp
+    tpep_dropoff_datetime: timestamp
+    passenger_count: double
+    trip_distance: double
+    ratecodeid: double
+    store_and_fwd_flag: string
+    pulocationid: int
+    dolocationid: int
+    payment_type: bigint
+    fare_amount: double
+    extra: double
+    mta_tax: double
+    tip_amount: double
+    tolls_amount: double
+    improvement_surcharge: double
+    total_amount: double
+    congestion_surcharge: double
+    airport_fee: double
+    cbd_congestion_fee: double
+silver:
+  table: taxi_trips
+  description: Cleaned, de-duplicated yellow taxi trips (timestamps = NYC local wall-clock time).
+  columns:
+    vendor_id: {expr: vendorid, type: int}
+    pickup_at: {expr: tpep_pickup_datetime, type: timestamp}
+    dropoff_at: {expr: tpep_dropoff_datetime, type: timestamp}
+    passenger_count: {expr: passenger_count, type: int}
+    trip_distance_mi: {expr: trip_distance, type: double}
+    rate_code_id: {expr: ratecodeid, type: int}
+    store_and_fwd_flag: {expr: store_and_fwd_flag, type: string}
+    pu_location_id: {expr: pulocationid, type: int}
+    do_location_id: {expr: dolocationid, type: int}
+    payment_type: {expr: payment_type, type: int}
+    payment_type_desc:
+      expr: >-
+        CASE payment_type WHEN 0 THEN 'Flex fare' WHEN 1 THEN 'Credit card' WHEN 2 THEN 'Cash'
+        WHEN 3 THEN 'No charge' WHEN 4 THEN 'Dispute' WHEN 5 THEN 'Unknown' WHEN 6 THEN 'Voided trip' END
+      type: string
+    fare_amount: {expr: fare_amount, type: "decimal(18,2)"}
+    extra: {expr: extra, type: "decimal(18,2)"}
+    mta_tax: {expr: mta_tax, type: "decimal(18,2)"}
+    tip_amount: {expr: tip_amount, type: "decimal(18,2)"}
+    tolls_amount: {expr: tolls_amount, type: "decimal(18,2)"}
+    improvement_surcharge: {expr: improvement_surcharge, type: "decimal(18,2)"}
+    congestion_surcharge: {expr: "coalesce(congestion_surcharge, 0)", type: "decimal(18,2)"}
+    airport_fee: {expr: "coalesce(airport_fee, 0)", type: "decimal(18,2)"}
+    cbd_congestion_fee: {expr: "coalesce(cbd_congestion_fee, 0)", type: "decimal(18,2)"}
+    total_amount: {expr: total_amount, type: "decimal(18,2)"}
+    trip_duration_min:
+      expr: (unix_timestamp(tpep_dropoff_datetime) - unix_timestamp(tpep_pickup_datetime)) / 60.0
+      type: double
+  surrogate_key:
+    name: trip_id
+    columns: [vendor_id, pickup_at, dropoff_at, pu_location_id, do_location_id, trip_distance_mi, total_amount]
+  datetime_enrich:
+    - {column: pickup_at, prefix: pickup}
+  rules:
+    - {name: timestamps_present, condition: "pickup_at IS NOT NULL AND dropoff_at IS NOT NULL"}
+    - {name: dropoff_after_pickup, condition: "dropoff_at >= pickup_at"}
+    - {name: duration_under_12h, condition: "trip_duration_min <= 720"}
+    - {name: distance_in_range, condition: "trip_distance_mi BETWEEN 0 AND 250"}
+    - {name: amounts_non_negative, condition: "fare_amount >= 0 AND total_amount >= 0"}
+    - {name: valid_zones, condition: "pu_location_id BETWEEN 1 AND 265 AND do_location_id BETWEEN 1 AND 265"}
+    - {name: passenger_count_range, condition: "passenger_count IS NULL OR passenger_count BETWEEN 0 AND 9"}
+    - {name: pickup_in_file_month, condition: "_source_period IS NULL OR pickup_year_month = _source_period"}
+  dedup: {keys: [trip_id], order_by: "_ingested_at DESC"}
+  write_mode: replace_partition
+  partition_columns: [pickup_year_month]
+quality:
+  silver:
+    - expect_table_row_count_to_be_between: {min_value: 1000, severity: critical}
+    - expect_column_values_to_be_unique: {column: trip_id, severity: critical}
+    - expect_column_values_to_not_be_null: {column: pickup_at, severity: critical}
+    - expect_column_values_to_not_be_null: {column: passenger_count, mostly: 0.9}
+    - expect_column_values_to_be_between: {column: fare_amount, min_value: 0, max_value: 1000, mostly: 0.999}
+    - expect_column_values_to_be_between: {column: trip_distance_mi, min_value: 0, max_value: 100, mostly: 0.999}
+    - expect_column_values_to_be_in_set: {column: payment_type, value_set: [0, 1, 2, 3, 4, 5, 6]}
+    - expect_column_mean_to_be_between: {column: trip_distance_mi, min_value: 1.5, max_value: 6}
+    - expect_column_median_to_be_between: {column: fare_amount, min_value: 8, max_value: 30}
+    - expect_column_quantile_values_to_be_between:
+        column: trip_duration_min
+        quantile_ranges:
+          quantiles: [0.05, 0.5, 0.95]
+          value_ranges: [[0, 6], [6, 25], [15, 80]]
+    - expect_column_stdev_to_be_between: {column: total_amount, min_value: 5, max_value: 60}
+    - expect_column_pair_values_a_to_be_greater_than_b:
+        {column_A: dropoff_at, column_B: pickup_at, or_equal: true, severity: critical}

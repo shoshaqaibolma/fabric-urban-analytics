@@ -1,0 +1,22 @@
+# Fabric PROD workspace (deployed from the `release` branch with fabric-cicd, see deploy/).
+name: prod
+storage:
+  kind: onelake
+  workspace: UrbanAnalytics-Prod    # or workspace_id: <guid>
+  # lakehouse_ids: {bronze: <guid>, silver: <guid>, gold: <guid>}  # optional, names work too
+lakehouses: {bronze: LH_Bronze, silver: LH_Silver, gold: LH_Gold}
+http: {mode: live, timeout: 120, retries: 5, backoff: 2}
+defaults:
+  start_date: "2019-01-01"
+vars:
+  date_dim_start: "2015-01-01"
+  date_dim_end: "2030-12-31"
+  home_country_iso3: USA
+spark:
+  spark.sql.session.timeZone: UTC
+  spark.sql.parquet.vorder.enabled: "true"          # V-Order for fast Power BI / SQL endpoint reads
+  spark.microsoft.delta.optimizeWrite.enabled: "true"
+secrets:
+  openaq_api_key:
+    env: OPENAQ_API_KEY
+    keyvault: {vault_url: "https://kv-urban-analytics-prd.vault.azure.net/", secret: openaq-api-key}

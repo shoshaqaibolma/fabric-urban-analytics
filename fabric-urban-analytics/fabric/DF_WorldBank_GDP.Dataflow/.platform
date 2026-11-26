@@ -1,0 +1,12 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/gitIntegration/platformProperties/2.0.0/schema.json",
+  "metadata": {
+    "type": "Dataflow",
+    "displayName": "DF_WorldBank_GDP",
+    "description": "Dataflow Gen2: World Bank GDP + GDP per capita -> LH_Bronze.worldbank_gdp_raw (append)"
+  },
+  "config": {
+    "version": "2.0",
+    "logicalId": "46359c04-e3ec-50af-8357-df6258dd9345"
+  }
+}

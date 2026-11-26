@@ -1,0 +1,30 @@
+{
+  "formatVersion": "202502",
+  "computeEngineSettings": {},
+  "name": "DF_ECB_FX",
+  "queryGroups": [],
+  "documentLocale": "en-US",
+  "gatewayObjectId": null,
+  "queriesMetadata": {
+    "ECB_FX": {
+      "queryId": "34bcdeb4-1cfd-5158-b5e8-fb52ef70a1a3",
+      "queryName": "ECB_FX",
+      "loadEnabled": true
+    },
+    "ECB_FX_DataDestination": {
+      "queryId": "3e42d536-8506-579a-8e14-1c037dd8619a",
+      "queryName": "ECB_FX_DataDestination",
+      "isHidden": true,
+      "loadEnabled": false
+    },
+    "DaysBack": {
+      "queryId": "aa39568a-16ce-5018-9101-9942003c71ef",
+      "queryName": "DaysBack",
+      "loadEnabled": false
+    }
+  },
+  "connections": [],
+  "fastCombine": false,
+  "allowNativeQueries": false,
+  "skipAutomaticTypeAndHeaderDetection": false
+}

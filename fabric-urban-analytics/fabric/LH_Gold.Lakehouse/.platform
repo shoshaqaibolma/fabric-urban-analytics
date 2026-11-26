@@ -1,0 +1,12 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/gitIntegration/platformProperties/2.0.0/schema.json",
+  "metadata": {
+    "type": "Lakehouse",
+    "displayName": "LH_Gold",
+    "description": "Dimensional / aggregated Delta tables, DQ results and reports"
+  },
+  "config": {
+    "version": "2.0",
+    "logicalId": "ce13a538-d0de-5192-a039-79e741db4b33"
+  }
+}

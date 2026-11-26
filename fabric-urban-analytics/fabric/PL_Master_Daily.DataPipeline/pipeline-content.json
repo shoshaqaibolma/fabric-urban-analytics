@@ -1,0 +1,371 @@
+{
+  "properties": {
+    "description": "Daily end-to-end refresh: ingest (pipeline + dataflows + notebook connectors) -> silver -> DQ gate -> gold -> warehouse -> gold DQ",
+    "activities": [
+      {
+        "name": "Ingest_Taxi",
+        "type": "ExecutePipeline",
+        "dependsOn": [],
+        "typeProperties": {
+          "pipeline": {
+            "referenceName": "a69a991c-4916-5ecb-92d0-4655ec1b8d36",
+            "type": "PipelineReference"
+          },
+          "waitOnCompletion": true,
+          "parameters": {
+            "env": {
+              "value": "@pipeline().parameters.env",
+              "type": "Expression"
+            }
+          }
+        }
+      },
+      {
+        "name": "Refresh_DF_OpenAQ",
+        "type": "RefreshDataflow",
+        "dependsOn": [],
+        "policy": {
+          "timeout": "0.02:00:00",
+          "retry": 2,
+          "retryIntervalInSeconds": 300,
+          "secureOutput": false,
+          "secureInput": false
+        },
+        "typeProperties": {
+          "dataflowId": "622a3ee5-d908-572d-88a3-88a6667fa5be",
+          "workspaceId": "00000000-0000-0000-0000-000000000000",
+          "notifyOption": "NoNotification",
+          "dataflowType": "DataflowFabric"
+        }
+      },
+      {
+        "name": "Refresh_DF_WorldBank_GDP",
+        "type": "RefreshDataflow",
+        "dependsOn": [],
+        "policy": {
+          "timeout": "0.02:00:00",
+          "retry": 2,
+          "retryIntervalInSeconds": 300,
+          "secureOutput": false,
+          "secureInput": false
+        },
+        "typeProperties": {
+          "dataflowId": "46359c04-e3ec-50af-8357-df6258dd9345",
+          "workspaceId": "00000000-0000-0000-0000-000000000000",
+          "notifyOption": "NoNotification",
+          "dataflowType": "DataflowFabric"
+        }
+      },
+      {
+        "name": "Refresh_DF_ECB_FX",
+        "type": "RefreshDataflow",
+        "dependsOn": [],
+        "policy": {
+          "timeout": "0.02:00:00",
+          "retry": 2,
+          "retryIntervalInSeconds": 300,
+          "secureOutput": false,
+          "secureInput": false
+        },
+        "typeProperties": {
+          "dataflowId": "2fc57e08-367a-589f-8d45-ac253a9f855b",
+          "workspaceId": "00000000-0000-0000-0000-000000000000",
+          "notifyOption": "NoNotification",
+          "dataflowType": "DataflowFabric"
+        }
+      },
+      {
+        "name": "Bronze_Notebook_Sources",
+        "type": "TridentNotebook",
+        "dependsOn": [],
+        "policy": {
+          "timeout": "0.04:00:00",
+          "retry": 1,
+          "retryIntervalInSeconds": 120,
+          "secureOutput": false,
+          "secureInput": false
+        },
+        "typeProperties": {
+          "notebookId": "c09d1b66-1a5e-5400-98b5-68c214a5aef9",
+          "workspaceId": "00000000-0000-0000-0000-000000000000",
+          "parameters": {
+            "env": {
+              "value": {
+                "value": "@pipeline().parameters.env",
+                "type": "Expression"
+              },
+              "type": "string"
+            },
+            "run_id": {
+              "value": {
+                "value": "@pipeline().RunId",
+                "type": "Expression"
+              },
+              "type": "string"
+            },
+            "sources": {
+              "value": "all",
+              "type": "string"
+            }
+          }
+        }
+      },
+      {
+        "name": "Silver",
+        "type": "TridentNotebook",
+        "dependsOn": [
+          {
+            "activity": "Ingest_Taxi",
+            "dependencyConditions": [
+              "Succeeded"
+            ]
+          },
+          {
+            "activity": "Refresh_DF_OpenAQ",
+            "dependencyConditions": [
+              "Succeeded"
+            ]
+          },
+          {
+            "activity": "Refresh_DF_WorldBank_GDP",
+            "dependencyConditions": [
+              "Succeeded"
+            ]
+          },
+          {
+            "activity": "Refresh_DF_ECB_FX",
+            "dependencyConditions": [
+              "Succeeded"
+            ]
+          },
+          {
+            "activity": "Bronze_Notebook_Sources",
+            "dependencyConditions": [
+              "Succeeded"
+            ]
+          }
+        ],
+        "policy": {
+          "timeout": "0.04:00:00",
+          "retry": 1,
+          "retryIntervalInSeconds": 120,
+          "secureOutput": false,
+          "secureInput": false
+        },
+        "typeProperties": {
+          "notebookId": "b9cb202a-1e10-540d-864a-a880c5766bec",
+          "workspaceId": "00000000-0000-0000-0000-000000000000",
+          "parameters": {
+            "env": {
+              "value": {
+                "value": "@pipeline().parameters.env",
+                "type": "Expression"
+              },
+              "type": "string"
+            },
+            "run_id": {
+              "value": {
+                "value": "@pipeline().RunId",
+                "type": "Expression"
+              },
+              "type": "string"
+            },
+            "sources": {
+              "value": "all",
+              "type": "string"
+            }
+          }
+        }
+      },
+      {
+        "name": "DQ_Gate_Silver",
+        "type": "TridentNotebook",
+        "dependsOn": [
+          {
+            "activity": "Silver",
+            "dependencyConditions": [
+              "Succeeded"
+            ]
+          }
+        ],
+        "policy": {
+          "timeout": "0.04:00:00",
+          "retry": 1,
+          "retryIntervalInSeconds": 120,
+          "secureOutput": false,
+          "secureInput": false
+        },
+        "typeProperties": {
+          "notebookId": "b8302272-6cb3-5eec-8885-769fec318ffd",
+          "workspaceId": "00000000-0000-0000-0000-000000000000",
+          "parameters": {
+            "env": {
+              "value": {
+                "value": "@pipeline().parameters.env",
+                "type": "Expression"
+              },
+              "type": "string"
+            },
+            "run_id": {
+              "value": {
+                "value": "@pipeline().RunId",
+                "type": "Expression"
+              },
+              "type": "string"
+            },
+            "tables": {
+              "value": "silver",
+              "type": "string"
+            },
+            "fail_on_critical": {
+              "value": "true",
+              "type": "string"
+            }
+          }
+        }
+      },
+      {
+        "name": "Gold",
+        "type": "TridentNotebook",
+        "dependsOn": [
+          {
+            "activity": "DQ_Gate_Silver",
+            "dependencyConditions": [
+              "Succeeded"
+            ]
+          }
+        ],
+        "policy": {
+          "timeout": "0.04:00:00",
+          "retry": 1,
+          "retryIntervalInSeconds": 120,
+          "secureOutput": false,
+          "secureInput": false
+        },
+        "typeProperties": {
+          "notebookId": "8da9f245-993a-56b2-bb28-a6d8a796af27",
+          "workspaceId": "00000000-0000-0000-0000-000000000000",
+          "parameters": {
+            "env": {
+              "value": {
+                "value": "@pipeline().parameters.env",
+                "type": "Expression"
+              },
+              "type": "string"
+            },
+            "run_id": {
+              "value": {
+                "value": "@pipeline().RunId",
+                "type": "Expression"
+              },
+              "type": "string"
+            },
+            "sources": {
+              "value": "all",
+              "type": "string"
+            }
+          }
+        }
+      },
+      {
+        "name": "Load_Warehouse_Star_Schema",
+        "type": "SqlServerStoredProcedure",
+        "dependsOn": [
+          {
+            "activity": "Gold",
+            "dependencyConditions": [
+              "Succeeded"
+            ]
+          }
+        ],
+        "policy": {
+          "timeout": "0.02:00:00",
+          "retry": 1,
+          "retryIntervalInSeconds": 60,
+          "secureOutput": false,
+          "secureInput": false
+        },
+        "linkedService": {
+          "name": "WH_Gold",
+          "properties": {
+            "annotations": [],
+            "type": "DataWarehouse",
+            "typeProperties": {
+              "artifactId": "55ac5f51-e1b5-5daf-ae47-f103fca6f94f",
+              "endpoint": "{{WAREHOUSE_SQL_ENDPOINT}}",
+              "workspaceId": "00000000-0000-0000-0000-000000000000"
+            }
+          }
+        },
+        "typeProperties": {
+          "storedProcedureName": "[etl].[usp_load_star_schema]",
+          "storedProcedureParameters": {
+            "run_id": {
+              "value": {
+                "value": "@pipeline().RunId",
+                "type": "Expression"
+              },
+              "type": "String"
+            }
+          }
+        }
+      },
+      {
+        "name": "DQ_Gold",
+        "type": "TridentNotebook",
+        "dependsOn": [
+          {
+            "activity": "Load_Warehouse_Star_Schema",
+            "dependencyConditions": [
+              "Succeeded"
+            ]
+          }
+        ],
+        "policy": {
+          "timeout": "0.04:00:00",
+          "retry": 1,
+          "retryIntervalInSeconds": 120,
+          "secureOutput": false,
+          "secureInput": false
+        },
+        "typeProperties": {
+          "notebookId": "b8302272-6cb3-5eec-8885-769fec318ffd",
+          "workspaceId": "00000000-0000-0000-0000-000000000000",
+          "parameters": {
+            "env": {
+              "value": {
+                "value": "@pipeline().parameters.env",
+                "type": "Expression"
+              },
+              "type": "string"
+            },
+            "run_id": {
+              "value": {
+                "value": "@pipeline().RunId",
+                "type": "Expression"
+              },
+              "type": "string"
+            },
+            "tables": {
+              "value": "gold",
+              "type": "string"
+            },
+            "fail_on_critical": {
+              "value": "false",
+              "type": "string"
+            }
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "env": {
+        "type": "string",
+        "defaultValue": "dev"
+      }
+    },
+    "annotations": [
+      "urban-analytics"
+    ]
+  }
+}

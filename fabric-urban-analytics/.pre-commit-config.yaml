@@ -1,0 +1,20 @@
+repos:
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.6.9
+    hooks:
+      - id: ruff
+        args: [--fix]
+  - repo: local
+    hooks:
+      - id: ua-validate
+        name: validate metadata
+        entry: ua validate
+        language: system
+        pass_filenames: false
+        files: ^src/urban_analytics/conf/
+      - id: fabric-items
+        name: check Fabric items
+        entry: python scripts/check_fabric_items.py
+        language: system
+        pass_filenames: false
+        files: ^fabric/

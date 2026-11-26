@@ -1,0 +1,57 @@
+name: worldbank_gdp
+description: Yearly GDP (current US$) and GDP per capita from the World Bank Indicators API.
+domain: economy
+owner: data-engineering@urban-analytics
+schedule: monthly
+lineage:
+  upstream: "https://api.worldbank.org/v2/country/USA/indicator/NY.GDP.MKTP.CD?format=json"
+  license: "CC BY 4.0"
+ingestion:
+  engine: dataflow                       # fabric/DF_WorldBank_GDP.Dataflow
+  connector: rest_json
+  tags: [monthly, economy]
+  incremental: {strategy: snapshot}
+  options:
+    url: "https://api.worldbank.org/v2/country/{country}/indicator/{indicator}"
+    params: {format: json, date: "2000:{end_year}"}
+    iterate:
+      country: [USA, EMU, GBR, JPN, CHN]
+      indicator: [NY.GDP.MKTP.CD, NY.GDP.PCAP.CD]
+    pagination: {type: page_number, page_param: page, size_param: per_page, size: 1000, total_pages_path: "0.pages"}
+    records_path: "1"
+    record_format: rows
+bronze:
+  table: worldbank_gdp_raw
+  write_mode: append
+  schema:
+    indicator_id: string
+    indicator_value: string
+    country_id: string
+    country_value: string
+    countryiso3code: string
+    date: string
+    value: double
+    unit: string
+    obs_status: string
+    decimal: string
+silver:
+  table: gdp_annual
+  columns:
+    country_iso3: {expr: "coalesce(nullif(countryiso3code, ''), country_id)", type: string}
+    country_name: {expr: country_value, type: string}
+    indicator_id: {expr: indicator_id, type: string}
+    indicator_name: {expr: indicator_value, type: string}
+    year: {expr: date, type: int}
+    value: {expr: value, type: double}
+  rules:
+    - {name: year_present, condition: "year IS NOT NULL"}
+    - {name: value_present, condition: "value IS NOT NULL"}   # latest year is often still null
+    - {name: value_positive, condition: "value > 0"}
+  dedup: {keys: [country_iso3, indicator_id, year], order_by: "_ingested_at DESC"}
+  write_mode: merge
+quality:
+  silver:
+    - expect_compound_columns_to_be_unique: {column_list: [country_iso3, indicator_id, year], severity: critical}
+    - expect_column_values_to_be_in_set: {column: indicator_id, value_set: [NY.GDP.MKTP.CD, NY.GDP.PCAP.CD]}
+    - expect_column_values_to_be_between: {column: year, min_value: 2000, max_value: 2030}
+    - expect_column_values_to_be_between: {column: value, min_value: 0, strict_min: true, severity: critical}

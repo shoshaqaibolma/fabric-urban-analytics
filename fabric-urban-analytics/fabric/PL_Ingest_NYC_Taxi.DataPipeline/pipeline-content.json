@@ -1,0 +1,219 @@
+{
+  "properties": {
+    "description": "Copy new monthly TLC yellow taxi Parquet files (HTTP -> LH_Bronze Files/landing) and load them into bronze",
+    "activities": [
+      {
+        "name": "Plan_Months",
+        "type": "TridentNotebook",
+        "dependsOn": [],
+        "policy": {
+          "timeout": "0.04:00:00",
+          "retry": 1,
+          "retryIntervalInSeconds": 120,
+          "secureOutput": false,
+          "secureInput": false
+        },
+        "typeProperties": {
+          "notebookId": "c09d1b66-1a5e-5400-98b5-68c214a5aef9",
+          "workspaceId": "00000000-0000-0000-0000-000000000000",
+          "parameters": {
+            "env": {
+              "value": {
+                "value": "@pipeline().parameters.env",
+                "type": "Expression"
+              },
+              "type": "string"
+            },
+            "run_id": {
+              "value": {
+                "value": "@pipeline().RunId",
+                "type": "Expression"
+              },
+              "type": "string"
+            },
+            "mode": {
+              "value": "plan",
+              "type": "string"
+            },
+            "plan_source": {
+              "value": "nyc_taxi_yellow",
+              "type": "string"
+            },
+            "start_date": {
+              "value": {
+                "value": "@pipeline().parameters.start_date",
+                "type": "Expression"
+              },
+              "type": "string"
+            },
+            "force": {
+              "value": {
+                "value": "@pipeline().parameters.force",
+                "type": "Expression"
+              },
+              "type": "string"
+            }
+          }
+        }
+      },
+      {
+        "name": "ForEach_Month",
+        "type": "ForEach",
+        "dependsOn": [
+          {
+            "activity": "Plan_Months",
+            "dependencyConditions": [
+              "Succeeded"
+            ]
+          }
+        ],
+        "typeProperties": {
+          "items": {
+            "value": "@json(activity('Plan_Months').output.result.exitValue)",
+            "type": "Expression"
+          },
+          "isSequential": false,
+          "batchCount": 4,
+          "activities": [
+            {
+              "name": "Copy_Taxi_File",
+              "type": "Copy",
+              "dependsOn": [],
+              "policy": {
+                "timeout": "0.02:00:00",
+                "retry": 3,
+                "retryIntervalInSeconds": 120,
+                "secureOutput": false,
+                "secureInput": false
+              },
+              "typeProperties": {
+                "source": {
+                  "type": "BinarySource",
+                  "storeSettings": {
+                    "type": "HttpReadSettings",
+                    "requestMethod": "GET"
+                  },
+                  "formatSettings": {
+                    "type": "BinaryReadSettings"
+                  },
+                  "datasetSettings": {
+                    "annotations": [],
+                    "type": "Binary",
+                    "typeProperties": {
+                      "location": {
+                        "type": "HttpServerLocation",
+                        "relativeUrl": {
+                          "value": "@item().relative_url",
+                          "type": "Expression"
+                        }
+                      }
+                    },
+                    "externalReferences": {
+                      "connection": "{{HTTP_TLC_CONNECTION_ID}}"
+                    }
+                  }
+                },
+                "sink": {
+                  "type": "BinarySink",
+                  "storeSettings": {
+                    "type": "LakehouseWriteSettings"
+                  },
+                  "datasetSettings": {
+                    "annotations": [],
+                    "type": "Binary",
+                    "linkedService": {
+                      "name": "LH_Bronze",
+                      "properties": {
+                        "annotations": [],
+                        "type": "Lakehouse",
+                        "typeProperties": {
+                          "workspaceId": "00000000-0000-0000-0000-000000000000",
+                          "artifactId": "0952ccf9-ee65-5bf1-acbf-f2dfe289a856",
+                          "rootFolder": "Files"
+                        }
+                      }
+                    },
+                    "typeProperties": {
+                      "location": {
+                        "type": "LakehouseLocation",
+                        "folderPath": {
+                          "value": "@item().landing_folder",
+                          "type": "Expression"
+                        },
+                        "fileName": {
+                          "value": "@item().file",
+                          "type": "Expression"
+                        }
+                      }
+                    }
+                  }
+                },
+                "enableStaging": false
+              }
+            }
+          ]
+        }
+      },
+      {
+        "name": "Load_Bronze",
+        "type": "TridentNotebook",
+        "dependsOn": [
+          {
+            "activity": "ForEach_Month",
+            "dependencyConditions": [
+              "Succeeded"
+            ]
+          }
+        ],
+        "policy": {
+          "timeout": "0.04:00:00",
+          "retry": 1,
+          "retryIntervalInSeconds": 120,
+          "secureOutput": false,
+          "secureInput": false
+        },
+        "typeProperties": {
+          "notebookId": "c09d1b66-1a5e-5400-98b5-68c214a5aef9",
+          "workspaceId": "00000000-0000-0000-0000-000000000000",
+          "parameters": {
+            "env": {
+              "value": {
+                "value": "@pipeline().parameters.env",
+                "type": "Expression"
+              },
+              "type": "string"
+            },
+            "run_id": {
+              "value": {
+                "value": "@pipeline().RunId",
+                "type": "Expression"
+              },
+              "type": "string"
+            },
+            "sources": {
+              "value": "nyc_taxi_yellow",
+              "type": "string"
+            }
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "env": {
+        "type": "string",
+        "defaultValue": "dev"
+      },
+      "start_date": {
+        "type": "string",
+        "defaultValue": ""
+      },
+      "force": {
+        "type": "string",
+        "defaultValue": "false"
+      }
+    },
+    "annotations": [
+      "urban-analytics"
+    ]
+  }
+}

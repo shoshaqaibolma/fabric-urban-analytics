@@ -1,0 +1,22 @@
+# Fabric DEV workspace (connected to the `main`/`develop` branch through Fabric Git integration).
+name: dev
+storage:
+  kind: onelake
+  workspace: UrbanAnalytics-Dev    # or workspace_id: <guid>
+  # lakehouse_ids: {bronze: <guid>, silver: <guid>, gold: <guid>}  # optional, names work too
+lakehouses: {bronze: LH_Bronze, silver: LH_Silver, gold: LH_Gold}
+http: {mode: live, timeout: 120, retries: 5, backoff: 2}
+defaults:
+  start_date: "2023-01-01"
+vars:
+  date_dim_start: "2015-01-01"
+  date_dim_end: "2030-12-31"
+  home_country_iso3: USA
+spark:
+  spark.sql.session.timeZone: UTC
+  spark.sql.parquet.vorder.enabled: "true"          # V-Order for fast Power BI / SQL endpoint reads
+  spark.microsoft.delta.optimizeWrite.enabled: "true"
+secrets:
+  openaq_api_key:
+    env: OPENAQ_API_KEY
+    keyvault: {vault_url: "https://kv-urban-analytics-dev.vault.azure.net/", secret: openaq-api-key}

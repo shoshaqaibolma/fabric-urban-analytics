@@ -1,0 +1,12 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/gitIntegration/platformProperties/2.0.0/schema.json",
+  "metadata": {
+    "type": "Dataflow",
+    "displayName": "DF_OpenAQ",
+    "description": "Dataflow Gen2: OpenAQ v3 hourly PM2.5/NO2/O3 around NYC -> LH_Bronze.openaq_measurements_raw (append)"
+  },
+  "config": {
+    "version": "2.0",
+    "logicalId": "622a3ee5-d908-572d-88a3-88a6667fa5be"
+  }
+}

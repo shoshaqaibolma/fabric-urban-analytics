@@ -1,0 +1,12 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/gitIntegration/platformProperties/2.0.0/schema.json",
+  "metadata": {
+    "type": "Notebook",
+    "displayName": "NB_10_Ingest_Bronze",
+    "description": "Bronze: acquire raw data with the connector framework and load landed files"
+  },
+  "config": {
+    "version": "2.0",
+    "logicalId": "c09d1b66-1a5e-5400-98b5-68c214a5aef9"
+  }
+}

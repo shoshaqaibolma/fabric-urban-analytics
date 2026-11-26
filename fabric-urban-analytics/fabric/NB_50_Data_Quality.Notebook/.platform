@@ -1,0 +1,12 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/gitIntegration/platformProperties/2.0.0/schema.json",
+  "metadata": {
+    "type": "Notebook",
+    "displayName": "NB_50_Data_Quality",
+    "description": "Great Expectations data quality gate + report (also triggered by the Telegram bot)"
+  },
+  "config": {
+    "version": "2.0",
+    "logicalId": "b8302272-6cb3-5eec-8885-769fec318ffd"
+  }
+}

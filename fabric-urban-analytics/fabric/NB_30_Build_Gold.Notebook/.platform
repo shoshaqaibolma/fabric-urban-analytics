@@ -1,0 +1,12 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/gitIntegration/platformProperties/2.0.0/schema.json",
+  "metadata": {
+    "type": "Notebook",
+    "displayName": "NB_30_Build_Gold",
+    "description": "Gold: dependency-ordered Spark SQL models (dims, facts, marts)"
+  },
+  "config": {
+    "version": "2.0",
+    "logicalId": "8da9f245-993a-56b2-bb28-a6d8a796af27"
+  }
+}

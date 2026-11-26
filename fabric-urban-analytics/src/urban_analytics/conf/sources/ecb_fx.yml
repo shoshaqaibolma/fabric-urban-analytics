@@ -1,0 +1,50 @@
+name: ecb_fx
+description: Daily ECB euro foreign exchange reference rate USD per EUR (SDMX EXR D.USD.EUR.SP00.A).
+domain: economy
+owner: data-engineering@urban-analytics
+schedule: daily
+lineage:
+  upstream: "https://data-api.ecb.europa.eu/service/data/EXR/D.USD.EUR.SP00.A?format=csvdata"
+ingestion:
+  engine: dataflow                       # fabric/DF_ECB_FX.Dataflow
+  connector: http_file
+  tags: [daily, economy]
+  incremental: {strategy: window, lookback_days: 10}
+  options:
+    url_template: "https://data-api.ecb.europa.eu/service/data/EXR/D.USD.EUR.SP00.A?format=csvdata&startPeriod={start}&endPeriod={end}"
+    filename: ecb_exr_usd_eur.csv
+    partition_by: none
+    format: csv
+bronze:
+  table: ecb_fx_raw
+  write_mode: append
+  schema:
+    key: string
+    freq: string
+    currency: string
+    currency_denom: string
+    exr_type: string
+    time_period: string
+    obs_value: double
+    obs_status: string
+    title: string
+silver:
+  table: fx_rates_daily
+  description: One row per business day; rate = units of quote currency per 1 unit of base currency.
+  columns:
+    rate_date: {expr: "to_date(time_period)", type: date}
+    base_currency: {expr: currency_denom, type: string}
+    quote_currency: {expr: currency, type: string}
+    rate: {expr: obs_value, type: "decimal(18,6)"}
+    inverse_rate: {expr: "1 / obs_value", type: "decimal(18,6)"}
+  rules:
+    - {name: date_present, condition: "rate_date IS NOT NULL"}
+    - {name: rate_positive, condition: "rate > 0"}
+  dedup: {keys: [rate_date, base_currency, quote_currency], order_by: "_ingested_at DESC"}
+  write_mode: merge
+quality:
+  silver:
+    - expect_compound_columns_to_be_unique: {column_list: [rate_date, base_currency, quote_currency], severity: critical}
+    - expect_column_values_to_be_between: {column: rate, min_value: 0.8, max_value: 1.6, severity: critical}
+    - expect_column_values_to_be_in_set: {column: quote_currency, value_set: [USD]}
+    - expect_column_stdev_to_be_between: {column: rate, min_value: 0, max_value: 0.15}

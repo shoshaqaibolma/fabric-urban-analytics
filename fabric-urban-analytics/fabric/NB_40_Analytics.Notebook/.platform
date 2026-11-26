@@ -1,0 +1,12 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/gitIntegration/platformProperties/2.0.0/schema.json",
+  "metadata": {
+    "type": "Notebook",
+    "displayName": "NB_40_Analytics",
+    "description": "Analytical answers + visualisations for the four key questions"
+  },
+  "config": {
+    "version": "2.0",
+    "logicalId": "75216ab1-ecbe-527c-8e37-5e30a5227bad"
+  }
+}

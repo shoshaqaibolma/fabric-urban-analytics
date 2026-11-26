@@ -1,0 +1,12 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/gitIntegration/platformProperties/2.0.0/schema.json",
+  "metadata": {
+    "type": "DataPipeline",
+    "displayName": "PL_Ingest_NYC_Taxi",
+    "description": "Copy new monthly TLC yellow taxi Parquet files (HTTP -> LH_Bronze Files/landing) and load them into bronze"
+  },
+  "config": {
+    "version": "2.0",
+    "logicalId": "a69a991c-4916-5ecb-92d0-4655ec1b8d36"
+  }
+}

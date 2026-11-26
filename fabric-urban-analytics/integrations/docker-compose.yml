@@ -1,0 +1,77 @@
+# External integrations stack:  cp .env.example .env  &&  docker compose up -d --build
+#   - timescaledb : time-series store for enriched weather x mobility x air quality
+#   - weather-sync: hourly incremental copy LH_Gold.mart_weather_mobility_hourly -> TimescaleDB
+#   - grafana     : provisioned datasource + "NYC Weather x Mobility x Air Quality" dashboard (http://localhost:3000)
+#   - dq-bot      : Telegram bot running Great Expectations suites on demand / daily
+name: urban-integrations
+
+x-ua-env: &ua-env
+  UA_ENV: ${UA_ENV:-dev}
+  AZURE_TENANT_ID: ${AZURE_TENANT_ID}
+  AZURE_CLIENT_ID: ${AZURE_CLIENT_ID}
+  AZURE_CLIENT_SECRET: ${AZURE_CLIENT_SECRET}
+
+services:
+  timescaledb:
+    image: timescale/timescaledb:2.17.2-pg16
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${TSDB_DATABASE:-urban}
+      POSTGRES_USER: ${TSDB_ADMIN_USER:-urban_admin}
+      POSTGRES_PASSWORD: ${TSDB_ADMIN_PASSWORD:?set TSDB_ADMIN_PASSWORD in .env}
+      TSDB_READER_USER: ${TSDB_READER_USER:-grafana_reader}
+      TSDB_READER_PASSWORD: ${TSDB_READER_PASSWORD:?set TSDB_READER_PASSWORD in .env}
+    volumes:
+      - tsdb-data:/var/lib/postgresql/data
+      - ./weather_tsdb/init:/docker-entrypoint-initdb.d:ro
+    ports: ["5432:5432"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 10s
+      retries: 10
+
+  weather-sync:
+    build: {context: .., dockerfile: integrations/Dockerfile}
+    restart: unless-stopped
+    depends_on: {timescaledb: {condition: service_healthy}}
+    environment:
+      <<: *ua-env
+      TSDB_DSN: postgresql://${TSDB_ADMIN_USER:-urban_admin}:${TSDB_ADMIN_PASSWORD}@timescaledb:5432/${TSDB_DATABASE:-urban}
+      SYNC_INTERVAL_SECONDS: ${SYNC_INTERVAL_SECONDS:-3600}
+      SYNC_OVERLAP_HOURS: ${SYNC_OVERLAP_HOURS:-72}
+    command: ["ua-weather-sync"]
+
+  grafana:
+    image: grafana/grafana:11.3.1
+    restart: unless-stopped
+    depends_on: [timescaledb]
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?set GRAFANA_ADMIN_PASSWORD in .env}
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/weather_mobility.json
+      TSDB_DATABASE: ${TSDB_DATABASE:-urban}
+      TSDB_READER_USER: ${TSDB_READER_USER:-grafana_reader}
+      TSDB_READER_PASSWORD: ${TSDB_READER_PASSWORD}
+    volumes:
+      - ./weather_tsdb/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./weather_tsdb/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana-data:/var/lib/grafana
+    ports: ["3000:3000"]
+
+  dq-bot:
+    build: {context: .., dockerfile: integrations/Dockerfile}
+    restart: unless-stopped
+    environment:
+      <<: *ua-env
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:?set TELEGRAM_BOT_TOKEN in .env}
+      TELEGRAM_ALLOWED_CHAT_IDS: ${TELEGRAM_ALLOWED_CHAT_IDS}
+      DQ_BACKEND: ${DQ_BACKEND:-local}
+      DQ_DAILY_REPORT_TIME: ${DQ_DAILY_REPORT_TIME:-07:30}
+      FABRIC_WORKSPACE_ID: ${FABRIC_WORKSPACE_ID}
+      FABRIC_DQ_NOTEBOOK_ID: ${FABRIC_DQ_NOTEBOOK_ID}
+    volumes: [dq-bot-data:/data]
+    command: ["ua-dq-bot"]
+
+volumes:
+  tsdb-data:
+  grafana-data:
+  dq-bot-data:

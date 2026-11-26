@@ -1,0 +1,121 @@
+# EXTENSION EXAMPLE: this whole dataset was added with this single YAML file (no Python code):
+# generic rest_json connector + declarative silver + GX checks. Gold models that use it live in
+# conf/gold (fact_weather_daily, mart_weather_mobility_hourly). See docs/extending.md.
+name: weather_open_meteo
+description: Hourly historical weather per NYC borough from the Open-Meteo archive API (ERA5 based).
+domain: environment
+owner: data-engineering@urban-analytics
+schedule: hourly
+lineage:
+  upstream: "https://open-meteo.com/en/docs/historical-weather-api"
+  license: "CC BY 4.0"
+ingestion:
+  engine: notebook
+  connector: rest_json
+  tags: [hourly, environment, weather]
+  incremental: {strategy: window, lookback_days: 7, max_days_per_run: 400}
+  options:
+    url: "https://archive-api.open-meteo.com/v1/archive"
+    params:
+      latitude: "{location[lat]}"
+      longitude: "{location[lon]}"
+      start_date: "{start}"
+      end_date: "{end}"
+      timezone: America/New_York
+      # single line on purpose: a folded scalar (>-) would join lines with a space -> HTTP 400
+      hourly: "temperature_2m,relative_humidity_2m,dew_point_2m,apparent_temperature,precipitation,rain,snowfall,weather_code,cloud_cover,wind_speed_10m,wind_direction_10m,wind_gusts_10m,surface_pressure"
+    iterate:
+      location:
+        - {borough: Manhattan, lat: 40.7831, lon: -73.9712}
+        - {borough: Brooklyn, lat: 40.6782, lon: -73.9442}
+        - {borough: Queens, lat: 40.7282, lon: -73.7949}
+        - {borough: Bronx, lat: 40.8448, lon: -73.8648}
+        - {borough: Staten Island, lat: 40.5795, lon: -74.1502}
+    window: {chunk_days: 92}
+    records_path: hourly
+    record_format: columnar
+    envelope_fields: {latitude: latitude, longitude: longitude, elevation: elevation, timezone: timezone}
+    add_fields: {borough: "{location[borough]}"}
+    watermark_field: time
+bronze:
+  table: weather_hourly_raw
+  write_mode: append
+  schema:
+    time: string
+    borough: string
+    latitude: double
+    longitude: double
+    elevation: double
+    temperature_2m: double
+    relative_humidity_2m: double
+    dew_point_2m: double
+    apparent_temperature: double
+    precipitation: double
+    rain: double
+    snowfall: double
+    weather_code: int
+    cloud_cover: double
+    wind_speed_10m: double
+    wind_direction_10m: double
+    wind_gusts_10m: double
+    surface_pressure: double
+silver:
+  table: weather_hourly
+  description: Hourly weather per borough (NYC local time) enriched with weather category and flags.
+  columns:
+    borough: {expr: borough, type: string}
+    observed_at: {expr: "to_timestamp(time)", type: timestamp}
+    latitude: {expr: latitude, type: double}
+    longitude: {expr: longitude, type: double}
+    temperature_c: {expr: temperature_2m, type: double}
+    apparent_temperature_c: {expr: apparent_temperature, type: double}
+    dew_point_c: {expr: dew_point_2m, type: double}
+    relative_humidity_pct: {expr: relative_humidity_2m, type: double}
+    precipitation_mm: {expr: precipitation, type: double}
+    rain_mm: {expr: rain, type: double}
+    snowfall_cm: {expr: snowfall, type: double}
+    weather_code: {expr: weather_code, type: int}
+    cloud_cover_pct: {expr: cloud_cover, type: double}
+    wind_speed_kmh: {expr: wind_speed_10m, type: double}
+    wind_gusts_kmh: {expr: wind_gusts_10m, type: double}
+    wind_direction_deg: {expr: wind_direction_10m, type: double}
+    surface_pressure_hpa: {expr: surface_pressure, type: double}
+    weather_category:   # WMO weather interpretation codes
+      expr: >-
+        CASE WHEN weather_code = 0 THEN 'Clear'
+             WHEN weather_code IN (1, 2, 3) THEN 'Cloudy'
+             WHEN weather_code IN (45, 48) THEN 'Fog'
+             WHEN weather_code BETWEEN 51 AND 57 THEN 'Drizzle'
+             WHEN weather_code BETWEEN 61 AND 67 OR weather_code BETWEEN 80 AND 82 THEN 'Rain'
+             WHEN weather_code BETWEEN 71 AND 77 OR weather_code IN (85, 86) THEN 'Snow'
+             WHEN weather_code >= 95 THEN 'Thunderstorm'
+             ELSE 'Other' END
+      type: string
+    is_precipitating: {expr: "coalesce(precipitation, 0) >= 0.1", type: boolean}
+    temperature_band:
+      expr: >-
+        CASE WHEN temperature_2m < 0 THEN 'freezing (<0°C)' WHEN temperature_2m < 10 THEN 'cold (0-10°C)'
+             WHEN temperature_2m < 20 THEN 'mild (10-20°C)' WHEN temperature_2m < 28 THEN 'warm (20-28°C)'
+             ELSE 'hot (>=28°C)' END
+      type: string
+  datetime_enrich:
+    - {column: observed_at, prefix: observed}
+  rules:
+    - {name: timestamp_present, condition: "observed_at IS NOT NULL"}
+    - {name: temperature_plausible, condition: "temperature_c BETWEEN -40 AND 50"}
+    - {name: humidity_range, condition: "relative_humidity_pct BETWEEN 0 AND 100"}
+    - {name: precipitation_non_negative, condition: "precipitation_mm >= 0"}
+  dedup: {keys: [borough, observed_at], order_by: "_ingested_at DESC"}
+  write_mode: merge
+quality:
+  silver:
+    - expect_compound_columns_to_be_unique: {column_list: [borough, observed_at], severity: critical}
+    - expect_column_values_to_not_be_null: {column: temperature_c, severity: critical}
+    - expect_column_values_to_be_between: {column: temperature_c, min_value: -30, max_value: 45}
+    - expect_column_values_to_be_between: {column: relative_humidity_pct, min_value: 0, max_value: 100}
+    - expect_column_values_to_be_between: {column: wind_speed_kmh, min_value: 0, max_value: 150, mostly: 0.999}
+    - expect_column_mean_to_be_between: {column: temperature_c, min_value: -10, max_value: 32}
+    - expect_column_proportion_of_unique_values_to_be_between: {column: borough, max_value: 0.01}
+    - expect_column_values_to_be_in_set:
+        column: weather_category
+        value_set: [Clear, Cloudy, Fog, Drizzle, Rain, Snow, Thunderstorm, Other]

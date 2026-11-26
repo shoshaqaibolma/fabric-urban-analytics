@@ -1,0 +1,38 @@
+name: deploy
+
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Target Fabric workspace
+        type: choice
+        options: [DEV, PROD]
+        default: DEV
+  push:
+    branches: [main]
+    paths: ["fabric/**", "src/**", "deploy/**", "pyproject.toml"]
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    # GitHub environments "DEV"/"PROD" hold the secrets; PROD should require reviewers.
+    environment: ${{ github.event.inputs.environment || 'DEV' }}
+    env:
+      AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+      AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
+      AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
+      FABRIC_WORKSPACE_ID: ${{ secrets.FABRIC_WORKSPACE_ID }}
+      FABRIC_TLC_CONNECTION_ID: ${{ secrets.FABRIC_TLC_CONNECTION_ID }}
+      FABRIC_WAREHOUSE_SQL_ENDPOINT: ${{ secrets.FABRIC_WAREHOUSE_SQL_ENDPOINT }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.11"}
+      - run: pip install build ".[deploy]" azure-storage-file-datalake
+      - run: python scripts/check_fabric_items.py
+      - run: python -m build --wheel
+      - name: Publish items, upload wheel, apply schedules
+        run: >-
+          python deploy/deploy.py
+          --environment ${{ github.event.inputs.environment || 'DEV' }}
+          --wheel "$(ls dist/*.whl)"

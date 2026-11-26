@@ -1,0 +1,12 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/gitIntegration/platformProperties/2.0.0/schema.json",
+  "metadata": {
+    "type": "Notebook",
+    "displayName": "NB_20_Transform_Silver",
+    "description": "Silver: declarative cleansing, conformance, dedup, enrichment"
+  },
+  "config": {
+    "version": "2.0",
+    "logicalId": "b9cb202a-1e10-540d-864a-a880c5766bec"
+  }
+}

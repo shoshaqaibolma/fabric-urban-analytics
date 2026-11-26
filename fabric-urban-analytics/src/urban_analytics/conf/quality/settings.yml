@@ -1,0 +1,36 @@
+# Great Expectations settings shared by the Fabric DQ notebook (Spark engine) and the external
+# Telegram bot (pandas engine). Per-source silver/bronze suites live in conf/sources/*.yml under
+# `quality:`; gold-model suites live here.
+defaults:
+  # Validate the most recent N days of *available* data (relative to max(date_column)) so that
+  # checks stay fast on multi-year tables. Tables without a date column are validated in full.
+  recent_days: 62
+  max_rows: 3000000          # pandas engine safety valve (random sample above this)
+  fail_on: critical          # pipeline gate: fail the run when a `critical` expectation fails
+
+scopes:                      # table -> date column used for the recent-days window
+  taxi_trips: pickup_date
+  air_quality_measurements: measured_date
+  weather_hourly: observed_date
+  fx_rates_daily: rate_date
+  fact_taxi_daily: date
+  mart_weather_mobility_hourly: observed_at
+  mart_mobility_air_quality_daily: date
+
+gold:
+  dim_date:
+    - expect_column_values_to_be_unique: {column: date_key, severity: critical}
+    - expect_column_values_to_not_be_null: {column: date, severity: critical}
+  dim_fx:
+    - expect_column_values_to_be_unique: {column: date_key, severity: critical}
+    - expect_column_values_to_not_be_null: {column: usd_per_eur, severity: critical}
+  fact_taxi_daily:
+    - expect_compound_columns_to_be_unique: {column_list: [date_key, pu_location_id], severity: critical}
+    - expect_column_values_to_be_between: {column: trip_count, min_value: 1}
+    - expect_column_values_to_not_be_null: {column: total_amount_eur, mostly: 0.99}
+    - expect_column_values_to_be_between: {column: avg_fare_usd, min_value: 2, max_value: 300, mostly: 0.99}
+  mart_weather_mobility_hourly:
+    - expect_compound_columns_to_be_unique: {column_list: [observed_at, borough], severity: critical}
+    - expect_column_values_to_not_be_null: {column: temperature_c, severity: critical}
+    - expect_column_values_to_be_between: {column: taxi_trips, min_value: 0}
+    - expect_column_values_to_not_be_null: {column: pm25_ugm3, mostly: 0.5}

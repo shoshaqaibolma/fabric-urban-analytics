@@ -1,0 +1,12 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/gitIntegration/platformProperties/2.0.0/schema.json",
+  "metadata": {
+    "type": "Dataflow",
+    "displayName": "DF_ECB_FX",
+    "description": "Dataflow Gen2: ECB daily USD/EUR reference rate (CSV) -> LH_Bronze.ecb_fx_raw (append)"
+  },
+  "config": {
+    "version": "2.0",
+    "logicalId": "2fc57e08-367a-589f-8d45-ac253a9f855b"
+  }
+}

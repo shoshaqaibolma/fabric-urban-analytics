@@ -1,0 +1,84 @@
+# Gold models = Spark SQL files in ./sql, executed in dependency order by urban_analytics.gold.
+# `warehouse_table` documents which Fabric Warehouse star-schema table is loaded from the model
+# (see fabric/WH_Gold.Warehouse/etl/StoredProcedures/usp_load_star_schema.sql).
+models:
+  # ---------------------------------------------------------------- dimensions
+  - name: dim_date
+    description: Calendar dimension (one row per day).
+    depends_on: []
+    warehouse_table: dw.DimDate
+  - name: dim_zone
+    description: TLC taxi zones (LocationID) with borough and service zone.
+    depends_on: [silver.taxi_zones]
+    warehouse_table: dw.DimZone
+  - name: dim_fx
+    description: Daily USD/EUR rate, forward-filled over weekends and TARGET holidays.
+    depends_on: [gold.dim_date, silver.fx_rates_daily]
+    warehouse_table: dw.DimFX
+  - name: dim_gdp
+    description: Yearly GDP and GDP per capita (current US$) per country with YoY growth.
+    depends_on: [silver.gdp_annual]
+    warehouse_table: dw.DimGDP
+  - name: dim_location
+    description: Air quality monitoring stations (OpenAQ locations) with nearest borough.
+    depends_on: [silver.air_quality_measurements]
+    warehouse_table: dw.DimLocation
+  # ---------------------------------------------------------------- facts
+  - name: fact_taxi_daily
+    description: Daily taxi trips & revenue per pickup zone, revenue converted to EUR.
+    depends_on: [silver.taxi_trips, gold.dim_fx]
+    partition_by: [year_month]
+    warehouse_table: dw.FactTaxiDaily
+  - name: fact_taxi_hourly
+    description: Hourly taxi trips & revenue per pickup borough (time-of-day analysis).
+    depends_on: [silver.taxi_trips, gold.dim_zone]
+    warehouse_table: dw.FactTaxiHourly
+  - name: fact_air_quality_daily
+    description: Daily pollutant statistics per station and parameter, with WHO guideline flags.
+    depends_on: [silver.air_quality_measurements]
+    warehouse_table: dw.FactAirQualityDaily
+  - name: fact_weather_daily
+    description: "EXTENSION: daily weather per borough."
+    depends_on: [silver.weather_hourly]
+    warehouse_table: dw.FactWeatherDaily
+  # ---------------------------------------------------------------- analytical marts
+  - name: mart_mobility_air_quality_daily
+    description: Day x borough - taxi demand vs pollution vs weather (correlation analysis).
+    depends_on: [gold.fact_taxi_daily, gold.dim_zone, gold.fact_air_quality_daily, gold.fact_weather_daily]
+    warehouse_table: dw.MartMobilityAirQualityDaily
+  - name: mart_revenue_fx_monthly
+    description: Monthly taxi revenue in USD vs EUR, FX effect and GDP context.
+    depends_on: [gold.fact_taxi_daily, gold.dim_fx, gold.dim_gdp]
+    warehouse_table: dw.MartRevenueFxMonthly
+  - name: mart_weather_mobility_hourly
+    description: "EXTENSION: hourly weather enriched with taxi demand and air quality (feeds the TSDB / Grafana)."
+    depends_on: [silver.weather_hourly, gold.fact_taxi_hourly, silver.air_quality_measurements]
+    columns:   # output contract consumed by the external weather -> TimescaleDB sync job
+      observed_at: timestamp
+      borough: string
+      date_key: int
+      hour: int
+      day_of_week: int
+      temperature_c: double
+      apparent_temperature_c: double
+      relative_humidity_pct: double
+      precipitation_mm: double
+      precipitation_3h_mm: double
+      snowfall_cm: double
+      wind_speed_kmh: double
+      wind_gusts_kmh: double
+      cloud_cover_pct: double
+      surface_pressure_hpa: double
+      weather_code: int
+      weather_category: string
+      temperature_band: string
+      is_precipitating: boolean
+      temp_change_24h_c: double
+      taxi_trips: bigint
+      taxi_revenue_usd: double
+      avg_fare_usd: double
+      avg_trip_duration_min: double
+      demand_index: double
+      pm25_ugm3: double
+      no2_ppb: double
+      o3_ppb: double

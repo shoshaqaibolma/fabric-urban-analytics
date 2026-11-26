@@ -1,0 +1,101 @@
+name: openaq_air_quality
+description: Hourly air quality measurements (PM2.5, NO2, O3) for monitoring stations around NYC (OpenAQ v3).
+domain: environment
+owner: data-engineering@urban-analytics
+schedule: hourly
+lineage:
+  upstream: "https://docs.openaq.org"
+  license: "CC BY 4.0 (varies per provider)"
+ingestion:
+  # Per project spec the API is landed by Dataflow Gen2 (fabric/DF_OpenAQ.Dataflow). The custom
+  # notebook connector produces the *same* bronze table and is used locally / as a fallback.
+  engine: dataflow
+  connector: openaq_v3
+  tags: [hourly, environment]
+  incremental: {strategy: window, lookback_days: 3, max_days_per_run: 92}
+  options:
+    base_url: "https://api.openaq.org/v3"
+    coordinates: "40.7128,-74.0060"
+    radius_m: 25000
+    parameters: [pm25, no2, o3]
+    aggregation: hours
+    page_size: 1000
+    max_locations: 40
+    rate_limit_per_minute: 55
+    window: {chunk_days: 31}
+    headers: {X-API-Key: "{secret:openaq_api_key}"}
+bronze:
+  table: openaq_measurements_raw
+  write_mode: append
+  schema:
+    location_id: bigint
+    location_name: string
+    locality: string
+    country_code: string
+    timezone: string
+    latitude: double
+    longitude: double
+    sensor_id: bigint
+    parameter: string
+    units: string
+    value: double
+    period_label: string
+    datetime_from_utc: string
+    datetime_from_local: string
+    datetime_to_utc: string
+    summary_min: double
+    summary_max: double
+    summary_avg: double
+    summary_sd: double
+    coverage_percent: double
+silver:
+  table: air_quality_measurements
+  description: Hourly pollutant measurements, units standardised (PM in µg/m³, gases in ppb), mapped to borough.
+  columns:
+    location_id: {expr: location_id, type: bigint}
+    location_name: {expr: location_name, type: string}
+    sensor_id: {expr: sensor_id, type: bigint}
+    latitude: {expr: latitude, type: double}
+    longitude: {expr: longitude, type: double}
+    parameter: {expr: lower(parameter), type: string}
+    units: {expr: units, type: string}
+    value: {expr: value, type: double}
+    value_std:
+      expr: >-
+        CASE WHEN units = 'ppm' THEN value * 1000
+             WHEN lower(parameter) = 'no2' AND units IN ('µg/m³', 'ug/m3') THEN value / 1.88
+             WHEN lower(parameter) = 'o3'  AND units IN ('µg/m³', 'ug/m3') THEN value / 1.96
+             ELSE value END
+      type: double
+    units_std: {expr: "CASE WHEN lower(parameter) IN ('pm25', 'pm10') THEN 'µg/m³' ELSE 'ppb' END", type: string}
+    measured_at_utc: {expr: "to_timestamp(datetime_from_utc)", type: timestamp}
+    measured_at: {expr: "to_timestamp(substring(datetime_from_local, 1, 19))", type: timestamp}
+    coverage_percent: {expr: coverage_percent, type: double}
+  datetime_enrich:
+    - {column: measured_at, prefix: measured}
+  rules:
+    - {name: value_present, condition: "value IS NOT NULL"}
+    - {name: value_not_sentinel, condition: "value >= 0"}
+    - {name: value_plausible, condition: "value_std < 1000"}
+    - {name: timestamp_present, condition: "measured_at IS NOT NULL AND measured_at_utc IS NOT NULL"}
+    - {name: known_parameter, condition: "parameter IN ('pm25', 'pm10', 'no2', 'o3', 'so2', 'co')"}
+  dedup: {keys: [sensor_id, measured_at_utc], order_by: "_ingested_at DESC"}
+  # Python hook: nearest-borough assignment (geo logic is easier to test in code than in YAML).
+  post_transform: "urban_analytics.transforms.geo:assign_nearest_borough"
+  write_mode: merge
+quality:
+  silver:
+    - expect_table_row_count_to_be_between: {min_value: 100, severity: critical}
+    - expect_compound_columns_to_be_unique: {column_list: [sensor_id, measured_at_utc], severity: critical}
+    - expect_column_values_to_not_be_null: {column: value_std, severity: critical}
+    - expect_column_values_to_be_in_set: {column: parameter, value_set: [pm25, no2, o3]}
+    - expect_column_values_to_be_in_set:
+        column: borough
+        value_set: [Manhattan, Brooklyn, Queens, Bronx, Staten Island]
+    - expect_column_values_to_be_between: {column: value_std, min_value: 0, max_value: 300, mostly: 0.995}
+    - expect_column_mean_to_be_between:
+        column: value_std
+        min_value: 2
+        max_value: 60
+        row_condition: 'col("parameter")=="pm25"'   # GX portable condition syntax (pandas + spark)
+    - expect_column_values_to_be_between: {column: coverage_percent, min_value: 0, max_value: 100, mostly: 0.99}

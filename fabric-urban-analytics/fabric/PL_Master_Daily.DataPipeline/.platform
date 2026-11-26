@@ -1,0 +1,12 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/gitIntegration/platformProperties/2.0.0/schema.json",
+  "metadata": {
+    "type": "DataPipeline",
+    "displayName": "PL_Master_Daily",
+    "description": "Daily end-to-end refresh: ingest (pipeline + dataflows + notebook connectors) -> silver -> DQ gate -> gold -> warehouse -> gold DQ"
+  },
+  "config": {
+    "version": "2.0",
+    "logicalId": "4fb1da31-bf14-50dc-bdb5-f8ec55137b1d"
+  }
+}

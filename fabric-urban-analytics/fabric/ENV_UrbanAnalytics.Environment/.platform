@@ -1,0 +1,12 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/gitIntegration/platformProperties/2.0.0/schema.json",
+  "metadata": {
+    "type": "Environment",
+    "displayName": "ENV_UrbanAnalytics",
+    "description": "Spark environment: urban_analytics wheel + Great Expectations"
+  },
+  "config": {
+    "version": "2.0",
+    "logicalId": "a9562178-fd23-520a-8eb2-bcb8198a7a7e"
+  }
+}

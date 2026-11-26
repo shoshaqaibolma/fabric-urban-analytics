@@ -1,0 +1,40 @@
+name: nyc_taxi_zones
+description: TLC taxi zone lookup (LocationID -> borough / zone / service zone). Source for DimZone.
+domain: mobility
+owner: data-engineering@urban-analytics
+schedule: monthly
+lineage:
+  upstream: "https://d37ci6vzurychx.cloudfront.net/misc/taxi_zone_lookup.csv"
+ingestion:
+  engine: notebook
+  connector: http_file
+  tags: [monthly, mobility, reference]
+  incremental: {strategy: snapshot}
+  options:
+    url_template: "https://d37ci6vzurychx.cloudfront.net/misc/taxi_zone_lookup.csv"
+    filename: taxi_zone_lookup.csv
+    partition_by: none
+    format: csv
+bronze:
+  table: nyc_taxi_zone_lookup
+  write_mode: overwrite
+  schema: {locationid: int, borough: string, zone: string, service_zone: string}
+silver:
+  table: taxi_zones
+  columns:
+    location_id: {expr: locationid, type: int}
+    borough: {expr: "coalesce(nullif(borough, 'N/A'), 'Unknown')", type: string}
+    zone: {expr: "coalesce(zone, 'Unknown')", type: string}
+    service_zone: {expr: "coalesce(nullif(service_zone, 'N/A'), 'Unknown')", type: string}
+    is_airport: {expr: "lower(zone) LIKE '%airport%' OR service_zone IN ('Airports', 'EWR')", type: boolean}
+  rules:
+    - {name: location_id_present, condition: "location_id IS NOT NULL"}
+  dedup: {keys: [location_id], order_by: "_ingested_at DESC"}
+  write_mode: overwrite
+quality:
+  silver:
+    - expect_table_row_count_to_be_between: {min_value: 260, max_value: 300, severity: critical}
+    - expect_column_values_to_be_unique: {column: location_id, severity: critical}
+    - expect_column_values_to_be_in_set:
+        column: borough
+        value_set: [Manhattan, Brooklyn, Queens, Bronx, Staten Island, EWR, Unknown]

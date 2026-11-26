@@ -1,0 +1,40 @@
+{
+  "formatVersion": "202502",
+  "computeEngineSettings": {},
+  "name": "DF_OpenAQ",
+  "queryGroups": [],
+  "documentLocale": "en-US",
+  "gatewayObjectId": null,
+  "queriesMetadata": {
+    "OpenAQ_Measurements": {
+      "queryId": "b5bdeaf1-2b4b-517e-afb1-12785fd4a9d7",
+      "queryName": "OpenAQ_Measurements",
+      "loadEnabled": true
+    },
+    "OpenAQ_Measurements_DataDestination": {
+      "queryId": "caa2d13d-511f-5d56-a59c-5697b980b749",
+      "queryName": "OpenAQ_Measurements_DataDestination",
+      "isHidden": true,
+      "loadEnabled": false
+    },
+    "OpenAQApiKey": {
+      "queryId": "422e452e-17f3-5cd3-a840-82840aeb75a1",
+      "queryName": "OpenAQApiKey",
+      "loadEnabled": false
+    },
+    "DaysBack": {
+      "queryId": "409c7f27-085b-5ff0-8ddc-45449c590e75",
+      "queryName": "DaysBack",
+      "loadEnabled": false
+    },
+    "Coordinates": {
+      "queryId": "662c590a-f149-5e55-afb9-b1ac5823e27f",
+      "queryName": "Coordinates",
+      "loadEnabled": false
+    }
+  },
+  "connections": [],
+  "fastCombine": false,
+  "allowNativeQueries": false,
+  "skipAutomaticTypeAndHeaderDetection": false
+}

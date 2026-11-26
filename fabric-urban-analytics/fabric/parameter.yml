@@ -1,0 +1,30 @@
+# fabric-cicd parameterisation (https://microsoft.github.io/fabric-cicd/).
+# Logical IDs (item references) and the all-zero workspace IDs are replaced automatically by
+# fabric-cicd; only environment-specific *external* identifiers are listed here.
+find_replace:
+  # Fabric connection (Settings -> Manage connections) of type HTTP, base URL
+  # https://d37ci6vzurychx.cloudfront.net, anonymous auth - used by PL_Ingest_NYC_Taxi Copy activity.
+  - find_value: "{{HTTP_TLC_CONNECTION_ID}}"
+    replace_value:
+      DEV: "$ENV:FABRIC_TLC_CONNECTION_ID"
+      PROD: "$ENV:FABRIC_TLC_CONNECTION_ID"
+    item_type: "DataPipeline"
+  # SQL connection string of WH_Gold (Warehouse settings -> SQL endpoint), used by the
+  # Load_Warehouse_Star_Schema stored procedure activity.
+  - find_value: "{{WAREHOUSE_SQL_ENDPOINT}}"
+    replace_value:
+      DEV: "$ENV:FABRIC_WAREHOUSE_SQL_ENDPOINT"
+      PROD: "$ENV:FABRIC_WAREHOUSE_SQL_ENDPOINT"
+    item_type: "DataPipeline"
+  # Notebooks run with env=dev by default; switch to prod in the production workspace.
+  - find_value: 'env = "dev"              # conf/environments/<env>.yml'
+    replace_value:
+      DEV: 'env = "dev"              # conf/environments/<env>.yml'
+      PROD: 'env = "prod"             # conf/environments/<env>.yml'
+    item_type: "Notebook"
+key_value_replace:
+  - find_key: $.properties.parameters.env.defaultValue
+    replace_value:
+      DEV: "dev"
+      PROD: "prod"
+    item_type: "DataPipeline"

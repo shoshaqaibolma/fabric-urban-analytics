@@ -1,0 +1,21 @@
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+dist/
+build/
+.pytest_cache/
+.ruff_cache/
+.ipynb_checkpoints/
+# local lake / generated fixtures / reports
+.lake/
+tests/fixtures/http/
+reports/
+spark-warehouse/
+metastore_db/
+derby.log
+# secrets
+.env
+*.pem
+.dq_bot_state.json

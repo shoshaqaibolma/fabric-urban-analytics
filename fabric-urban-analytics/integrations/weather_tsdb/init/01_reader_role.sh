@@ -1,0 +1,10 @@
+#!/bin/bash
+# Read-only role used by Grafana (the sync job uses the admin role and owns the tables).
+set -euo pipefail
+psql -v ON_ERROR_STOP=1 --username "$POSTGRES_USER" --dbname "$POSTGRES_DB" <<-SQL
+  CREATE EXTENSION IF NOT EXISTS timescaledb;
+  CREATE ROLE ${TSDB_READER_USER} LOGIN PASSWORD '${TSDB_READER_PASSWORD}';
+  GRANT CONNECT ON DATABASE ${POSTGRES_DB} TO ${TSDB_READER_USER};
+  GRANT USAGE ON SCHEMA public TO ${TSDB_READER_USER};
+  ALTER DEFAULT PRIVILEGES FOR ROLE ${POSTGRES_USER} IN SCHEMA public GRANT SELECT ON TABLES TO ${TSDB_READER_USER};
+SQL

@@ -1,0 +1,7 @@
+# Public PyPI libraries installed on top of Fabric Runtime 1.3 (Spark 3.5, Python 3.11).
+# The project wheel (urban_analytics-<version>-py3-none-any.whl) is uploaded as a custom
+# library by deploy/deploy.py (built in CI from src/), so no binary is committed to git.
+dependencies:
+  - pip:
+      - great-expectations==1.24.1
+      - pyyaml==6.0.2

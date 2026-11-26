@@ -1,0 +1,14 @@
+# Refresh schedules applied by deploy/deploy.py through the Fabric Job Scheduler REST API
+# (schedules are not part of the git item definitions).
+timezone: Eastern Standard Time        # Windows time zone id (NYC local time)
+schedules:
+  - item: PL_Master_Daily
+    type: DataPipeline
+    job_type: Pipeline
+    configuration: {type: Daily, times: ["06:15"]}
+    enabled: {DEV: true, PROD: true}
+  - item: PL_Refresh_Hourly
+    type: DataPipeline
+    job_type: Pipeline
+    configuration: {type: Cron, interval: 60}        # every 60 minutes
+    enabled: {DEV: true, PROD: true}
